@@ -1,0 +1,71 @@
+name: release
+
+# The files of a release, started by hand under Actions with the tag (or a branch to try it):
+#   garlic-analytics.cdx.json   the SBOM (CycloneDX) of the composer packages, bin/create-sbom.sh
+# The file goes to the release of the tag, a draft too. Without a release it stays an artifact of the run.
+#
+# Steps of a release: push the tag, create the release as a draft, run this workflow with the tag, publish the
+# release. A published release takes no more files once immutable releases are on.
+# The same file name in every release: releases/latest/download/garlic-analytics.cdx.json points to the latest one.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag or branch, e.g. v1.0.0 or main
+        required: true
+
+permissions:
+  contents: write # attach the files to the release
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+
+  files:
+    name: SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      # the CycloneDX plugin is a dev package; the version of the project is the tag without the leading v
+      - name: SBOM
+        env:
+          COMPOSER_ROOT_VERSION: ${{ inputs.tag }}
+        run: |
+          export COMPOSER_ROOT_VERSION="${COMPOSER_ROOT_VERSION#v}"
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts
+          bash bin/create-sbom.sh
+          mkdir -p "$RUNNER_TEMP/out"
+          cp garlic-analytics.cdx.json "$RUNNER_TEMP/out/"
+
+      - name: Attach it to the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
+          else
+            echo "no release $TAG" && echo "missing=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep it as an artifact
+        if: steps.release.outputs.missing == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/out/
