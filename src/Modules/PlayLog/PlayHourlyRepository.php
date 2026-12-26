@@ -47,7 +47,8 @@ abstract readonly class PlayHourlyRepository implements QueryRepositoryInterface
      */
     protected function where(PageQuery $query): string
     {
-        $sql = PlayerCondition::sql($query) . ' AND ' . self::RANGE . (isset($query->filters['content_id']) ? ' AND content_id = {content_id:String}' : '');
+        $sql = PlayerCondition::sql($query) . ' AND ' . self::RANGE . (isset($query->filters['content_id']) ? ' AND content_id = {content_id:String}' : '')
+            . (isset($query->filters['content_suffix']) ? ' AND endsWith(content_id, {content_suffix:String})' : '');
 
         $prefixes = $this->prefixes($query);
         if ($prefixes === [])
@@ -67,9 +68,12 @@ abstract readonly class PlayHourlyRepository implements QueryRepositoryInterface
             'to'   => $query->to->getTimestamp(),
         ];
 
-        $contentId = $query->filters['content_id'] ?? null;
-        if (is_string($contentId))
-            $parameters['content_id'] = $contentId;
+        foreach (['content_id', 'content_suffix'] as $name)
+        {
+            $value = $query->filters[$name] ?? null;
+            if (is_string($value))
+                $parameters[$name] = $value;
+        }
 
         foreach ($this->prefixes($query) as $index => $prefix)
             $parameters['prefix_' . $index] = $prefix;

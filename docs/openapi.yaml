@@ -461,7 +461,7 @@ paths:
       summary: How often and how long each player of a group played
       description: |
         One entry per player of the group that played in the time range, with the number of its plays and their total
-        duration, optionally only of some contents (`content_id` or `content_prefixes`).
+        duration, optionally only of some contents (`content_id`, `content_prefixes` or `content_suffix`).
 
         The players of the group are in `player_ids` as in `POST /v1/playlog/stats/group`. The order follows
         `player_id`, ascending by default. This is a query: nothing is stored, it needs the scope `read`.
@@ -1796,6 +1796,11 @@ components:
           description: Only the plays of this content (case sensitive).
         content_prefixes:
           $ref: '#/components/schemas/ContentPrefixes'
+        content_suffix:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Only the contents whose `content_id` ends with this string (case sensitive).
         limit:
           type: integer
           minimum: 1
@@ -1829,6 +1834,11 @@ components:
           description: Only this content, exact match (case sensitive).
         content_prefixes:
           $ref: '#/components/schemas/ContentPrefixes'
+        content_suffix:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Only the contents whose `content_id` ends with this string (case sensitive).
         sort:
           type: string
           enum: [content_id, plays, duration_s]
@@ -1874,6 +1884,11 @@ components:
           description: Only the plays of this content, exact match (case sensitive).
         content_prefixes:
           $ref: '#/components/schemas/ContentPrefixes'
+        content_suffix:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Only the contents whose `content_id` ends with this string (case sensitive).
         limit:
           type: integer
           minimum: 1

@@ -152,7 +152,7 @@ class GroupQueryIntegrationTest extends AppIntegrationTestCase
     }
 
     #[Group('integration')]
-    public function testOnlyTheContentsWithOneOfThePrefixes(): void
+    public function testOnlyTheContentsWithOneOfThePrefixesOrTheSuffix(): void
     {
         self::client()->insert('play_log', [
             ['g1', '2-17-abc', '2026-10-01 10:00:00', '2026-10-01 10:00:30'],
@@ -165,6 +165,14 @@ class GroupQueryIntegrationTest extends AppIntegrationTestCase
         static::assertSame(['g1' => '1/30', 'g2' => '1/10'], $this->players($prefixes));
         static::assertSame(['2026-10-01' => '2/40'], $this->periods(self::PERIODS, $prefixes + ['resolution' => 'day']));
         static::assertSame([], $this->contents(['content_prefixes' => ["2-' OR 1=1 --"]]));
+
+        $suffix = ['content_suffix' => '-abc'];
+        static::assertSame(['2-17-abc' => '1/30', '22-17-abc' => '1/30'], $this->contents($suffix));
+        static::assertSame(['g1' => '2/60'], $this->players($suffix));
+        static::assertSame(['2026-10-01' => '2/60'], $this->periods(self::PERIODS, $suffix + ['resolution' => 'day']));
+        static::assertSame(['2-17-abc' => '1/30'], $this->contents($suffix + $prefixes));
+        foreach (['', 7, ['abc']] as $invalid)
+            static::assertSame(422, $this->post(self::CONTENTS, ['content_suffix' => $invalid])->getStatusCode());
 
         foreach ([[], 'text', ['a' => '2-'], [''], [2], array_fill(0, 1001, '2-')] as $invalid)
             static::assertSame(422, $this->post(self::CONTENTS, ['content_prefixes' => $invalid])->getStatusCode());

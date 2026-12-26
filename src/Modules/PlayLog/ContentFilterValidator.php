@@ -27,7 +27,7 @@ use App\Framework\Validation\FieldValidator;
 
 /**
  * The optional conditions on the content of all queries of the hourly aggregate: content_id (exact) and
- * content_prefixes (the content_id starts with one of them). PlayHourlyRepository builds the SQL from them.
+ * content_prefixes (the content_id starts with one of them) and content_suffix (it ends with it). PlayHourlyRepository builds the SQL from them.
  */
 readonly class ContentFilterValidator implements FilterValidatorInterface
 {
@@ -47,6 +47,10 @@ readonly class ContentFilterValidator implements FilterValidatorInterface
         $contentId = FilterParameters::optionalString($this->fields, $params, 'content_id', self::MAX_LENGTH_ID, $errors);
         if ($contentId !== null)
             $filters['content_id'] = $contentId;
+
+        $suffix = FilterParameters::optionalString($this->fields, $params, 'content_suffix', self::MAX_LENGTH_ID, $errors);
+        if ($suffix !== null)
+            $filters['content_suffix'] = $suffix;
 
         if (!array_key_exists('content_prefixes', $params))
             return $filters;
