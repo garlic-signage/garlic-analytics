@@ -20,6 +20,7 @@ Early development. Working today:
 - Proof-of-play statistics of a player from the hourly aggregate: how often and how long each content was played (`GET /v1/playlog/stats`) and the plays per hour, day or month (`GET /v1/playlog/stats/period`)
 - Reading of the connects of a player per hour, day (in the time zone of the CMS) or month from the hourly aggregate (`GET /v1/connectlog`) and as raw records for one day (`GET /v1/connectlog/raw`)
 - The same statistics for a group of players, the CMS sends the player IDs (`POST /v1/playlog/stats/group`, `/v1/playlog/stats/group/period`, `/v1/connectlog/group`), and the plays of each player of the group (`/v1/playlog/stats/group/player`)
+- The play statistics of a group only for some contents, by the start or the end of the content ID (`content_prefixes`, `content_suffix`): with a playlist ID and a file checksum in it, the CMS gets its reports per playlist and per medium
 - Schema migrations (`bin/console db:migrate`)
 - Collector for SMIL player reports: normalizes uploaded files and sends them to the API
 
