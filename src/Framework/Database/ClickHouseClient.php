@@ -25,10 +25,14 @@ namespace App\Framework\Database;
 use App\Framework\Exceptions\DatabaseException;
 use ClickHouseDB\Client;
 use ClickHouseDB\Exception\ClickHouseException;
+use ClickHouseDB\Transport\StreamRead;
 use Throwable;
 
 readonly class ClickHouseClient implements ClickHouseClientInterface
 {
+    /** seconds */
+    private const int EXPORT_TIMEOUT = 300;
+
     private Client $client;
 
     public function __construct(Client $client)
@@ -132,6 +136,25 @@ readonly class ClickHouseClient implements ClickHouseClientInterface
         }
 
         return $rows;
+    }
+
+    public function export(string $sql, array $parameters, $file): void
+    {
+        $timeout = $this->client->getTimeout();
+        $this->client->setTimeout(self::EXPORT_TIMEOUT);
+        try
+        {
+            // ClickHouse answers when it has all rows: an error on the way is an error and not the end of the file
+            $this->client->readWithParams(new StreamRead($file), $sql, $parameters, ['wait_end_of_query' => 1]);
+        }
+        catch (ClickHouseException $e)
+        {
+            throw new DatabaseException('Export failed: ' . $this->firstLine($e), 0, $e);
+        }
+        finally
+        {
+            $this->client->setTimeout($timeout);
+        }
     }
 
     /**

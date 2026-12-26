@@ -64,4 +64,14 @@ interface ClickHouseClientInterface
      * @throws DatabaseException
      */
     public function select(string $sql, array $parameters = []): array;
+
+    /**
+     * Runs a SELECT with a FORMAT and writes the answer as it is to an open file, so its size does not matter for the
+     * memory. The placeholders are those of select().
+     *
+     * @param array<string,int|string> $parameters
+     * @param resource                 $file
+     * @throws DatabaseException
+     */
+    public function export(string $sql, array $parameters, $file): void;
 }

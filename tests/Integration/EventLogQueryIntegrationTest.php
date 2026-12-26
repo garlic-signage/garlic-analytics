@@ -249,4 +249,47 @@ class EventLogQueryIntegrationTest extends AppIntegrationTestCase
         static::assertSame(422, $response->getStatusCode());
         static::assertStringContainsString('cannot be combined with min_type', (string) $response->getBody());
     }
+
+    /**
+     * @param array<string,string> $params
+     */
+    private function export(array $params, string $key = self::READ_KEY): ResponseInterface
+    {
+        $defaults = ['player_id' => 'p1', 'from' => '2026-10-01T00:00:00Z', 'to' => '2026-10-02T00:00:00Z'];
+        $request  = new ServerRequestFactory()->createServerRequest('GET', '/v1/eventlog/export')
+            ->withQueryParams([...$defaults, ...$params])
+            ->withHeader('Authorization', 'Bearer ' . $key);
+
+        return $this->handle($request);
+    }
+
+    /**
+     * @param array<string,string> $params
+     * @return list<list<string|null>>
+     */
+    private function csv(array $params): array
+    {
+        $response = $this->export($params);
+        static::assertSame(200, $response->getStatusCode());
+        static::assertSame('text/csv; charset=utf-8', $response->getHeaderLine('Content-Type'));
+
+        return array_map(static fn(string $line): array => str_getcsv($line, escape: ''), explode("\n", trim((string) $response->getBody())));
+    }
+
+    #[Group('integration')]
+    public function testTheExportHasAllRecordsOfTheTimeRange(): void
+    {
+        $rows = $this->csv(['order' => 'asc', 'min_type' => 'warning']);
+        static::assertSame(['event_time', 'event_type', 'event_source', 'event_name', 'metadata'], $rows[0]);
+        static::assertSame(['2026-10-01T06:00:00Z', 'warning', 'ContentManager', 'e2', '{"errorMessage":"Host not found"}'], $rows[1]);
+        static::assertSame(['e2', 'e3', 'e4'], array_column(array_slice($rows, 1), 3));
+        static::assertSame('{}', $rows[2][4]);
+    }
+
+    #[Group('integration')]
+    public function testTheExportChecksTheKeyAndTheParameters(): void
+    {
+        static::assertSame(403, $this->export([], self::INGEST_KEY)->getStatusCode());
+        static::assertSame(422, $this->export(['from' => 'yesterday'])->getStatusCode());
+    }
 }

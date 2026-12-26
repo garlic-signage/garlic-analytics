@@ -23,6 +23,8 @@ namespace App\Modules\PlayLog;
 
 use App\Framework\Database\ClickHouseClientInterface;
 use App\Framework\Exceptions\DatabaseException;
+use App\Framework\Query\CsvColumns;
+use App\Framework\Query\ExportRepositoryInterface;
 use App\Framework\Query\PageQuery;
 use App\Framework\Query\QueryRepositoryInterface;
 
@@ -30,8 +32,10 @@ use App\Framework\Query\QueryRepositoryInterface;
  * Reads the raw table play_log. The filter uses the sorting key (player_id, start_time), the order of the
  * result follows it. start_time decides if a play belongs to the time range.
  */
-readonly class PlayLogQueryRepository implements QueryRepositoryInterface
+readonly class PlayLogQueryRepository implements QueryRepositoryInterface, ExportRepositoryInterface
 {
+    use CsvColumns;
+
     private const string FILTER = "player_id = {player_id:String}
         AND start_time >= toDateTime({from:UInt32}, 'UTC')
         AND start_time < toDateTime({to:UInt32}, 'UTC')";
@@ -76,6 +80,25 @@ readonly class PlayLogQueryRepository implements QueryRepositoryInterface
         }
 
         return $items;
+    }
+
+    /**
+     * The inner names differ from the columns of the file, otherwise the filter would compare the formatted times.
+     *
+     * @param resource $file
+     * @throws DatabaseException
+     */
+    public function export(PageQuery $query, $file): void
+    {
+        $direction = $query->descending ? 'DESC' : 'ASC';
+        $this->client->export(
+            'SELECT content_id, ' . self::isoTime('started') . ' AS start_time, ' . self::isoTime('ended') . ' AS end_time, duration_s
+             FROM (SELECT content_id, start_time AS started, end_time AS ended, duration_s FROM play_log WHERE ' . self::FILTER . ')
+             ORDER BY started ' . $direction . ', content_id ' . $direction . ', ended ' . $direction . '
+             FORMAT CSVWithNames' . self::CSV_SETTINGS,
+            $this->filterParameters($query),
+            $file
+        );
     }
 
     /**

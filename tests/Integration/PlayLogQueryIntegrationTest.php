@@ -170,4 +170,52 @@ class PlayLogQueryIntegrationTest extends AppIntegrationTestCase
 
         static::assertSame(401, $this->handle($request)->getStatusCode());
     }
+
+    /**
+     * @param array<string,string> $params
+     */
+    private function export(array $params, string $key = self::READ_KEY): ResponseInterface
+    {
+        $defaults = ['player_id' => 'p1', 'from' => '2026-10-01T00:00:00Z', 'to' => '2026-10-02T00:00:00Z'];
+        $request  = new ServerRequestFactory()->createServerRequest('GET', '/v1/playlog/export')
+            ->withQueryParams([...$defaults, ...$params])
+            ->withHeader('Authorization', 'Bearer ' . $key);
+
+        return $this->handle($request);
+    }
+
+    /**
+     * @param array<string,string> $params
+     * @return list<list<string|null>>
+     */
+    private function csv(array $params): array
+    {
+        $response = $this->export($params);
+        static::assertSame(200, $response->getStatusCode());
+        static::assertSame('text/csv; charset=utf-8', $response->getHeaderLine('Content-Type'));
+
+        return array_map(static fn(string $line): array => str_getcsv($line, escape: ''), explode("\n", trim((string) $response->getBody())));
+    }
+
+    #[Group('integration')]
+    public function testTheExportHasAllRecordsOfTheTimeRange(): void
+    {
+        static::assertSame([
+            ['content_id', 'start_time', 'end_time', 'duration_s'],
+            ['c1', '2026-10-01T00:00:00Z', '2026-10-01T00:00:10Z', '10'],
+            ['c2', '2026-10-01T06:00:00Z', '2026-10-01T06:00:30Z', '30'],
+            ['c3', '2026-10-01T12:00:00Z', '2026-10-01T12:01:00Z', '60'],
+            ['c4', '2026-10-01T18:00:00Z', '2026-10-01T18:00:05Z', '5'],
+        ], $this->csv(['order' => 'asc', 'limit' => '1']));
+        static::assertCount(1, $this->csv(['player_id' => 'nobody']));
+        static::assertSame('q1', $this->csv(['player_id' => "p'1"])[1][0]);
+        static::assertSame('c4', $this->csv([])[1][0]);
+    }
+
+    #[Group('integration')]
+    public function testTheExportChecksTheKeyAndTheParameters(): void
+    {
+        static::assertSame(403, $this->export([], self::INGEST_KEY)->getStatusCode());
+        static::assertSame(422, $this->export(['from' => 'yesterday'])->getStatusCode());
+    }
 }

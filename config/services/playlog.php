@@ -20,6 +20,7 @@
 declare(strict_types=1);
 
 use App\Modules\PlayLog\PlayLogController;
+use App\Modules\PlayLog\PlayLogExportController;
 use App\Modules\PlayLog\PlayLogQueryController;
 use App\Modules\PlayLog\PlayLogQueryRepository;
 use App\Modules\PlayLog\PlayLogRepository;
@@ -36,11 +37,11 @@ use App\Modules\PlayLog\PlayLogValidator;
 
 /** @var callable(string, string, string, string, string): array<string,mixed> $defineIngest */
 $defineIngest = require __DIR__ . '/../ingest_module.php';
-/** @var callable(string, string, string, string|null=, string|null=, bool=, bool=): array<string,mixed> $defineQuery */
+/** @var callable(string, string, string, string|null=, string|null=, bool=, bool=, string|null=): array<string,mixed> $defineQuery */
 $defineQuery = require __DIR__ . '/../query_module.php';
 
 return $defineIngest('playlog', PlayLogController::class, PlayLogService::class, PlayLogValidator::class, PlayLogRepository::class)
-    + $defineQuery('playlog', PlayLogQueryController::class, PlayLogQueryRepository::class)
+    + $defineQuery('playlog', PlayLogQueryController::class, PlayLogQueryRepository::class, null, null, true, false, PlayLogExportController::class)
     + $defineQuery('playlog', PlayLogStatsController::class, PlayLogStatsRepository::class, PlayLogStatsFilterValidator::class, null, false)
     + $defineQuery('playlog', PlayLogStatsPeriodController::class, PlayLogStatsPeriodRepository::class, PlayLogStatsPeriodFilterValidator::class)
     + $defineQuery('playlog', PlayLogStatsGroupController::class, PlayLogStatsRepository::class, PlayLogStatsFilterValidator::class, null, false, true)

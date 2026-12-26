@@ -27,14 +27,17 @@ use App\Modules\ConnectLog\ConnectLogGroupController;
 use App\Modules\ConnectLog\ConnectLogQueryController;
 use App\Modules\ConnectLog\ConnectLogRawQueryController;
 use App\Modules\EventLog\EventLogController;
+use App\Modules\EventLog\EventLogExportController;
 use App\Modules\EventLog\EventLogQueryController;
 use App\Modules\PlayLog\PlayLogController;
+use App\Modules\PlayLog\PlayLogExportController;
 use App\Modules\PlayLog\PlayLogQueryController;
 use App\Modules\PlayLog\PlayLogStatsController;
 use App\Modules\PlayLog\PlayLogStatsGroupController;
 use App\Modules\PlayLog\PlayLogStatsPeriodController;
 use App\Modules\PlayLog\PlayLogStatsPeriodGroupController;
 use App\Modules\SystemLog\SystemLogController;
+use App\Modules\SystemLog\SystemLogExportController;
 use App\Modules\SystemLog\SystemLogQueryController;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -54,6 +57,7 @@ return function (App $app): void
     {
         $group->post('/playlog', [PlayLogController::class, 'ingest']);
         $group->get('/playlog', [PlayLogQueryController::class, 'list']);
+        $group->get('/playlog/export', [PlayLogExportController::class, 'export']);
         $group->get('/playlog/stats', [PlayLogStatsController::class, 'list']);
         $group->get('/playlog/stats/period', [PlayLogStatsPeriodController::class, 'list']);
         // the query of a group of players: a POST because the list of IDs can be too long for a URL, it only reads
@@ -61,8 +65,10 @@ return function (App $app): void
         $group->post('/playlog/stats/group/period', [PlayLogStatsPeriodGroupController::class, 'list'])->setArgument('scope', 'read');
         $group->post('/eventlog', [EventLogController::class, 'ingest']);
         $group->get('/eventlog', [EventLogQueryController::class, 'list']);
+        $group->get('/eventlog/export', [EventLogExportController::class, 'export']);
         $group->post('/systemlog', [SystemLogController::class, 'ingest']);
         $group->get('/systemlog', [SystemLogQueryController::class, 'list']);
+        $group->get('/systemlog/export', [SystemLogExportController::class, 'export']);
         $group->post('/connectlog', [ConnectLogController::class, 'ingest']);
         $group->get('/connectlog', [ConnectLogQueryController::class, 'list']);
         $group->get('/connectlog/raw', [ConnectLogRawQueryController::class, 'list']);

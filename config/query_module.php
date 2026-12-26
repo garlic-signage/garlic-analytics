@@ -21,6 +21,8 @@ declare(strict_types=1);
 
 use App\Framework\Core\Config\Config;
 use App\Framework\Database\ClickHouseClientInterface;
+use App\Framework\Query\ExportController;
+use App\Framework\Query\ExportRepositoryInterface;
 use App\Framework\Query\FilterValidatorInterface;
 use App\Framework\Query\PageQueryValidator;
 use App\Framework\Query\QueryController;
@@ -43,9 +45,11 @@ use Psr\Container\ContainerInterface;
  * The seventh argument is true for the query of a group of players (the controller is a GroupQueryController): the
  * players come in the body, at most max_players of the settings file.
  *
- * @return Closure(string, class-string<QueryController>, class-string<QueryRepositoryInterface>, class-string<FilterValidatorInterface>|null=, string|null=, bool=, bool=): array<string,mixed>
+ * The eighth argument is the ExportController of a module whose repository writes CSV files (ExportRepositoryInterface).
+ *
+ * @return Closure(string, class-string<QueryController>, class-string<QueryRepositoryInterface>, class-string<FilterValidatorInterface>|null=, string|null=, bool=, bool=, class-string<ExportController>|null=): array<string,mixed>
  */
-return function (string $module, string $controller, string $repository, ?string $filterValidator = null, ?string $maxRangeKey = null, bool $defaultDescending = true, bool $group = false): array
+return function (string $module, string $controller, string $repository, ?string $filterValidator = null, ?string $maxRangeKey = null, bool $defaultDescending = true, bool $group = false, ?string $exportController = null): array
 {
     $dependencies = [];
 
@@ -57,17 +61,14 @@ return function (string $module, string $controller, string $repository, ?string
         return new $repository($client);
     });
 
-    $dependencies[$controller] = DI\factory(function (ContainerInterface $container) use ($module, $controller, $repository, $filterValidator, $maxRangeKey, $defaultDescending, $group)
+    $createValidator = static function (ContainerInterface $container) use ($module, $filterValidator, $maxRangeKey, $defaultDescending, $group): PageQueryValidator
     {
         /** @var Config $config */
         $config = $container->get(Config::class);
-        /** @var QueryRepositoryInterface $repositoryInstance */
-        $repositoryInstance = $container->get($repository);
-
         /** @var FilterValidatorInterface|null $filters */
         $filters = $filterValidator === null ? null : new $filterValidator(new FieldValidator());
 
-        $validator = new PageQueryValidator(
+        return new PageQueryValidator(
             new FieldValidator(),
             (int) $config->getConfigValue('default_limit', $module),
             (int) $config->getConfigValue('max_limit', $module),
@@ -76,9 +77,26 @@ return function (string $module, string $controller, string $repository, ?string
             $defaultDescending,
             $group ? (int) $config->getConfigValue('max_players', $module) : null
         );
+    };
 
-        return new $controller(new QueryService($validator, $repositoryInstance));
+    $dependencies[$controller] = DI\factory(function (ContainerInterface $container) use ($controller, $repository, $createValidator)
+    {
+        /** @var QueryRepositoryInterface $repositoryInstance */
+        $repositoryInstance = $container->get($repository);
+
+        return new $controller(new QueryService($createValidator($container), $repositoryInstance));
     });
+
+    if ($exportController !== null)
+    {
+        $dependencies[$exportController] = DI\factory(function (ContainerInterface $container) use ($exportController, $repository, $createValidator)
+        {
+            /** @var ExportRepositoryInterface $repositoryInstance */
+            $repositoryInstance = $container->get($repository);
+
+            return new $exportController($createValidator($container), $repositoryInstance);
+        });
+    }
 
     return $dependencies;
 };

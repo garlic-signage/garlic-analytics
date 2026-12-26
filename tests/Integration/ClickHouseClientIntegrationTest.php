@@ -108,4 +108,14 @@ class ClickHouseClientIntegrationTest extends ClickHouseTestCase
 
         self::client()->insert('event_log', [['p', '2026-10-03 10:00:00', 'loud', 's', 'n', []]], self::EVENT_COLUMNS);
     }
+
+    #[Group('integration')]
+    public function testAnExportWhichFailsAfterTheFirstRowsIsAnError(): void
+    {
+        $file = fopen('php://memory', 'w+');
+        static::assertIsResource($file);
+
+        $this->expectException(DatabaseException::class);
+        self::client()->export('SELECT throwIf(number = 5000000) FROM numbers(6000000) FORMAT CSV', [], $file);
+    }
 }

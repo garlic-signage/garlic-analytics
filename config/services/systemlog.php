@@ -20,6 +20,7 @@
 declare(strict_types=1);
 
 use App\Modules\SystemLog\SystemLogController;
+use App\Modules\SystemLog\SystemLogExportController;
 use App\Modules\SystemLog\SystemLogQueryController;
 use App\Modules\SystemLog\SystemLogQueryRepository;
 use App\Modules\SystemLog\SystemLogRepository;
@@ -28,8 +29,8 @@ use App\Modules\SystemLog\SystemLogValidator;
 
 /** @var Closure(string, string, string, string, string): array<string,mixed> $defineIngest */
 $defineIngest = require __DIR__ . '/../ingest_module.php';
-/** @var Closure(string, string, string): array<string,mixed> $defineQuery */
+/** @var Closure(string, string, string, string|null=, string|null=, bool=, bool=, string|null=): array<string,mixed> $defineQuery */
 $defineQuery  = require __DIR__ . '/../query_module.php';
 
 return $defineIngest('systemlog', SystemLogController::class, SystemLogService::class, SystemLogValidator::class, SystemLogRepository::class)
-    + $defineQuery('systemlog', SystemLogQueryController::class, SystemLogQueryRepository::class);
+    + $defineQuery('systemlog', SystemLogQueryController::class, SystemLogQueryRepository::class, null, null, true, false, SystemLogExportController::class);

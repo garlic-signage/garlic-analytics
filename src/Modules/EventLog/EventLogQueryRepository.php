@@ -23,11 +23,15 @@ namespace App\Modules\EventLog;
 
 use App\Framework\Database\ClickHouseClientInterface;
 use App\Framework\Exceptions\DatabaseException;
+use App\Framework\Query\CsvColumns;
+use App\Framework\Query\ExportRepositoryInterface;
 use App\Framework\Query\PageQuery;
 use App\Framework\Query\QueryRepositoryInterface;
 
-readonly class EventLogQueryRepository implements QueryRepositoryInterface
+readonly class EventLogQueryRepository implements QueryRepositoryInterface, ExportRepositoryInterface
 {
+    use CsvColumns;
+
     private const string FILTER = "player_id = {player_id:String}
         AND event_time >= toDateTime({from:UInt32}, 'UTC')
         AND event_time < toDateTime({to:UInt32}, 'UTC')";
@@ -76,6 +80,25 @@ readonly class EventLogQueryRepository implements QueryRepositoryInterface
         }
 
         return $items;
+    }
+
+    /**
+     * The inner names differ from the columns of the file, otherwise the filter would compare the formatted times.
+     *
+     * @param resource $file
+     * @throws DatabaseException
+     */
+    public function export(PageQuery $query, $file): void
+    {
+        $direction = $query->descending ? 'DESC' : 'ASC';
+        $this->client->export(
+            'SELECT ' . self::isoTime('happened') . ' AS event_time, toString(type) AS event_type, event_source, event_name, toJSONString(metadata) AS metadata
+             FROM (SELECT event_time AS happened, event_type AS type, event_source, event_name, metadata FROM event_log WHERE ' . $this->where($query) . ')
+             ORDER BY happened ' . $direction . ', type ' . $direction . ', event_source ' . $direction . ', event_name ' . $direction . '
+             FORMAT CSVWithNames' . self::CSV_SETTINGS,
+            $this->filterParameters($query),
+            $file
+        );
     }
 
     /**
