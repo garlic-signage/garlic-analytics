@@ -36,6 +36,7 @@ use App\Modules\PlayLog\PlayLogStatsController;
 use App\Modules\PlayLog\PlayLogStatsGroupController;
 use App\Modules\PlayLog\PlayLogStatsPeriodController;
 use App\Modules\PlayLog\PlayLogStatsPeriodGroupController;
+use App\Modules\PlayLog\PlayLogStatsPlayerGroupController;
 use App\Modules\SystemLog\SystemLogController;
 use App\Modules\SystemLog\SystemLogExportController;
 use App\Modules\SystemLog\SystemLogQueryController;
@@ -63,6 +64,7 @@ return function (App $app): void
         // the query of a group of players: a POST because the list of IDs can be too long for a URL, it only reads
         $group->post('/playlog/stats/group', [PlayLogStatsGroupController::class, 'list'])->setArgument('scope', 'read');
         $group->post('/playlog/stats/group/period', [PlayLogStatsPeriodGroupController::class, 'list'])->setArgument('scope', 'read');
+        $group->post('/playlog/stats/group/player', [PlayLogStatsPlayerGroupController::class, 'list'])->setArgument('scope', 'read');
         $group->post('/eventlog', [EventLogController::class, 'ingest']);
         $group->get('/eventlog', [EventLogQueryController::class, 'list']);
         $group->get('/eventlog/export', [EventLogExportController::class, 'export']);

@@ -21,26 +21,23 @@ declare(strict_types=1);
 
 namespace App\Modules\PlayLog;
 
-use App\Framework\Query\FilterParameters;
 use App\Framework\Query\FilterValidatorInterface;
 use App\Framework\Validation\FieldValidator;
 
 /**
  * The parameters of GET /v1/playlog/stats besides the common ones: sort (content_id, plays or duration_s,
- * default content_id) and the optional content_id. The filters always contain the sort.
+ * default content_id) and the ones of ContentFilterValidator. The filters always contain the sort.
  */
 readonly class PlayLogStatsFilterValidator implements FilterValidatorInterface
 {
     public const array SORTS = ['content_id', 'plays', 'duration_s'];
-
-    private const int MAX_LENGTH_ID = 128;
 
     public function __construct(private FieldValidator $fields) {}
 
     /**
      * @param array<array-key,mixed> $params
      * @param array<string,string>   $errors
-     * @return array<string,string>
+     * @return array<string,string|list<string>>
      */
     public function validate(array $params, array &$errors): array
     {
@@ -51,11 +48,6 @@ readonly class PlayLogStatsFilterValidator implements FilterValidatorInterface
             $sort           = 'content_id';
         }
 
-        $filters   = ['sort' => $sort];
-        $contentId = FilterParameters::optionalString($this->fields, $params, 'content_id', self::MAX_LENGTH_ID, $errors);
-        if ($contentId !== null)
-            $filters['content_id'] = $contentId;
-
-        return $filters;
+        return ['sort' => $sort, ...new ContentFilterValidator($this->fields)->validate($params, $errors)];
     }
 }

@@ -35,6 +35,7 @@ class GroupQueryIntegrationTest extends AppIntegrationTestCase
 {
     private const string CONTENTS = '/v1/playlog/stats/group';
     private const string PERIODS  = '/v1/playlog/stats/group/period';
+    private const string PLAYERS  = '/v1/playlog/stats/group/player';
     private const string CONNECTS = '/v1/connectlog/group';
 
     protected function setUp(): void
@@ -128,6 +129,46 @@ class GroupQueryIntegrationTest extends AppIntegrationTestCase
     private function periods(string $path, array $body, string $numbers = 'plays'): array
     {
         return $this->tally($this->page($path, $body), 'period', $numbers === 'plays' ? ['plays', 'duration_s'] : ['connects', 'covered_s']);
+    }
+
+    /**
+     * @param array<string,mixed> $body
+     * @return array<string,string>
+     */
+    private function players(array $body = []): array
+    {
+        return $this->tally($this->page(self::PLAYERS, $body), 'player_id', ['plays', 'duration_s']);
+    }
+
+    #[Group('integration')]
+    public function testThePlaysOfEveryPlayerOfTheGroup(): void
+    {
+        static::assertSame(['g1' => '2/40', 'g2' => '2/80'], $this->players());
+        static::assertSame(['g2' => '2/80'], $this->players(['limit' => 1, 'offset' => 1]));
+        static::assertSame(2, $this->page(self::PLAYERS, ['limit' => 1])['total']);
+        static::assertSame(['g1' => '1/10'], $this->players(['content_id' => 'c-b']));
+        static::assertSame([], $this->players(['player_ids' => ['nobody']]));
+        static::assertSame(403, $this->post(self::PLAYERS, [], self::INGEST_KEY)->getStatusCode());
+    }
+
+    #[Group('integration')]
+    public function testOnlyTheContentsWithOneOfThePrefixes(): void
+    {
+        self::client()->insert('play_log', [
+            ['g1', '2-17-abc', '2026-10-01 10:00:00', '2026-10-01 10:00:30'],
+            ['g1', '22-17-abc', '2026-10-01 10:00:00', '2026-10-01 10:00:30'],
+            ['g2', '5-31', '2026-10-01 10:00:00', '2026-10-01 10:00:10'],
+        ], ['player_id', 'content_id', 'start_time', 'end_time']);
+        $prefixes = ['content_prefixes' => ['2-', '5-']];
+
+        static::assertSame(['2-17-abc' => '1/30', '5-31' => '1/10'], $this->contents($prefixes));
+        static::assertSame(['g1' => '1/30', 'g2' => '1/10'], $this->players($prefixes));
+        static::assertSame(['2026-10-01' => '2/40'], $this->periods(self::PERIODS, $prefixes + ['resolution' => 'day']));
+        static::assertSame([], $this->contents(['content_prefixes' => ["2-' OR 1=1 --"]]));
+
+        foreach ([[], 'text', ['a' => '2-'], [''], [2], array_fill(0, 1001, '2-')] as $invalid)
+            static::assertSame(422, $this->post(self::CONTENTS, ['content_prefixes' => $invalid])->getStatusCode());
+        static::assertSame(200, $this->post(self::CONTENTS, ['content_prefixes' => array_fill(0, 1000, '2-')])->getStatusCode());
     }
 
     #[Group('integration')]

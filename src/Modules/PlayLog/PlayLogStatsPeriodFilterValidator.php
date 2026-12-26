@@ -21,33 +21,25 @@ declare(strict_types=1);
 
 namespace App\Modules\PlayLog;
 
-use App\Framework\Query\FilterParameters;
 use App\Framework\Query\FilterValidatorInterface;
 use App\Framework\Query\PeriodFilterValidator;
 use App\Framework\Validation\FieldValidator;
 
 /**
  * The parameters of GET /v1/playlog/stats/period besides the common ones: resolution and time_zone
- * (PeriodFilterValidator) and the optional content_id.
+ * (PeriodFilterValidator) and the ones of ContentFilterValidator.
  */
 readonly class PlayLogStatsPeriodFilterValidator implements FilterValidatorInterface
 {
-    private const int MAX_LENGTH_ID = 128;
-
     public function __construct(private FieldValidator $fields) {}
 
     /**
      * @param array<array-key,mixed> $params
      * @param array<string,string>   $errors
-     * @return array<string,string>
+     * @return array<string,string|list<string>>
      */
     public function validate(array $params, array &$errors): array
     {
-        $filters   = new PeriodFilterValidator()->validate($params, $errors);
-        $contentId = FilterParameters::optionalString($this->fields, $params, 'content_id', self::MAX_LENGTH_ID, $errors);
-        if ($contentId !== null)
-            $filters['content_id'] = $contentId;
-
-        return $filters;
+        return [...new PeriodFilterValidator()->validate($params, $errors), ...new ContentFilterValidator($this->fields)->validate($params, $errors)];
     }
 }

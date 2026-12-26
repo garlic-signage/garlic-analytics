@@ -28,7 +28,7 @@ use App\Framework\Query\QueryRepositoryInterface;
 
 /**
  * Base of the repositories that read the hourly aggregate play_hourly of one player or of a group of players:
- * the condition of the players, the range and the optional content_id, and its parameters. The aggregate is a SummingMergeTree,
+ * the condition of the players, the range and the optional contents (ContentFilterValidator), and its parameters. The aggregate is a SummingMergeTree,
  * so the queries of the subclasses use sum() and GROUP BY.
  *
  * An hour counts for the range if it starts at from or later and before to. A play belongs to the hour it
@@ -42,12 +42,18 @@ abstract readonly class PlayHourlyRepository implements QueryRepositoryInterface
     public function __construct(protected ClickHouseClientInterface $client) {}
 
     /**
-     * The condition of the players, the range and the content_id of the client. Only placeholders, the values
+     * The condition of the players, the range and the contents of the client. Only placeholders, the values
      * are in parameters().
      */
     protected function where(PageQuery $query): string
     {
-        return PlayerCondition::sql($query) . ' AND ' . self::RANGE . (isset($query->filters['content_id']) ? ' AND content_id = {content_id:String}' : '');
+        $sql = PlayerCondition::sql($query) . ' AND ' . self::RANGE . (isset($query->filters['content_id']) ? ' AND content_id = {content_id:String}' : '');
+
+        $prefixes = $this->prefixes($query);
+        if ($prefixes === [])
+            return $sql;
+
+        return $sql . ' AND (' . implode(' OR ', array_map(static fn(int $index): string => 'startsWith(content_id, {prefix_' . $index . ':String})', array_keys($prefixes))) . ')';
     }
 
     /**
@@ -65,7 +71,20 @@ abstract readonly class PlayHourlyRepository implements QueryRepositoryInterface
         if (is_string($contentId))
             $parameters['content_id'] = $contentId;
 
+        foreach ($this->prefixes($query) as $index => $prefix)
+            $parameters['prefix_' . $index] = $prefix;
+
         return $parameters;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function prefixes(PageQuery $query): array
+    {
+        $prefixes = $query->filters['content_prefixes'] ?? [];
+
+        return is_array($prefixes) ? $prefixes : [];
     }
 
     /**

@@ -19,7 +19,7 @@ Early development. Working today:
 - The same raw records of a time range as one CSV file (`GET /v1/playlog/export`, `/v1/eventlog/export`, `/v1/systemlog/export`)
 - Proof-of-play statistics of a player from the hourly aggregate: how often and how long each content was played (`GET /v1/playlog/stats`) and the plays per hour, day or month (`GET /v1/playlog/stats/period`)
 - Reading of the connects of a player per hour, day (in the time zone of the CMS) or month from the hourly aggregate (`GET /v1/connectlog`) and as raw records for one day (`GET /v1/connectlog/raw`)
-- The same statistics for a group of players, the CMS sends the player IDs (`POST /v1/playlog/stats/group`, `/v1/playlog/stats/group/period`, `/v1/connectlog/group`)
+- The same statistics for a group of players, the CMS sends the player IDs (`POST /v1/playlog/stats/group`, `/v1/playlog/stats/group/period`, `/v1/connectlog/group`), and the plays of each player of the group (`/v1/playlog/stats/group/player`)
 - Schema migrations (`bin/console db:migrate`)
 - Collector for SMIL player reports: normalizes uploaded files and sends them to the API
 

@@ -17,7 +17,7 @@ info:
     Every endpoint under `/v1` except `/v1/health` needs an API key, sent as
     `Authorization: Bearer <key>`. Never as a query parameter. The scope follows from the HTTP method:
     `POST` needs `ingest`, `GET` needs `read`. The only exception are the queries of a group of players
-    (`POST /v1/playlog/stats/group`, `/v1/playlog/stats/group/period` and `/v1/connectlog/group`): they only read, but
+    (`POST /v1/playlog/stats/group`, `/v1/playlog/stats/group/period`, `/v1/playlog/stats/group/player` and `/v1/connectlog/group`): they only read, but
     the list of players can be too long for a URL, so they are `POST` and need `read`. A missing or unknown key
     gives `401`, a key without the scope gives `403`.
     Keys are managed with `bin/console apikey:create|list|revoke`.
@@ -447,6 +447,55 @@ paths:
                   - content_id: spot-2
                     plays: 936
                     duration_s: 14040
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedEncoding' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /v1/playlog/stats/group/player:
+    post:
+      tags: [PlayLog]
+      summary: How often and how long each player of a group played
+      description: |
+        One entry per player of the group that played in the time range, with the number of its plays and their total
+        duration, optionally only of some contents (`content_id` or `content_prefixes`).
+
+        The players of the group are in `player_ids` as in `POST /v1/playlog/stats/group`. The order follows
+        `player_id`, ascending by default. This is a query: nothing is stored, it needs the scope `read`.
+      operationId: listPlayLogStatsGroupPlayer
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlayLogStatsPlayerGroupRequest'
+            example:
+              player_ids: [player-1, player-2, player-3]
+              from: '2026-10-01T00:00:00+02:00'
+              to: '2026-11-01T00:00:00+01:00'
+              content_prefixes: ['2-', '5-']
+      responses:
+        '200':
+          description: One page of the answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayLogStatsPlayerPage'
+              example:
+                total: 1
+                limit: 100
+                offset: 0
+                items:
+                  - player_id: player-1
+                    plays: 412
+                    duration_s: 4120
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1355,6 +1404,34 @@ components:
           minimum: 0
           description: Total seconds of these plays.
 
+    PlayLogStatsPlayerPage:
+      type: object
+      required: [total, limit, offset, items]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Number of all players of the group with a play in the time range.
+        limit:
+          type: integer
+        offset:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            required: [player_id, plays, duration_s]
+            properties:
+              player_id:
+                type: string
+              plays:
+                type: integer
+                minimum: 0
+              duration_s:
+                type: integer
+                minimum: 0
+                description: Total seconds of these plays.
+
     PlayLogStatsPeriodPage:
       type: object
       required: [total, limit, offset, items]
@@ -1692,6 +1769,48 @@ components:
       items:
         $ref: '#/components/schemas/PlayerId'
 
+    ContentPrefixes:
+      type: array
+      minItems: 1
+      maxItems: 1000
+      items:
+        type: string
+        minLength: 1
+        maxLength: 128
+      description: Only the contents whose `content_id` starts with one of these strings (case sensitive).
+
+    PlayLogStatsPlayerGroupRequest:
+      type: object
+      required: [player_ids, from, to]
+      properties:
+        player_ids:
+          $ref: '#/components/schemas/PlayerIds'
+        from:
+          $ref: '#/components/schemas/Timestamp'
+        to:
+          $ref: '#/components/schemas/Timestamp'
+        content_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Only the plays of this content (case sensitive).
+        content_prefixes:
+          $ref: '#/components/schemas/ContentPrefixes'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 100
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 4294967295
+          default: 0
+        order:
+          type: string
+          enum: [asc, desc]
+          default: asc
+
     PlayLogStatsGroupRequest:
       type: object
       required: [player_ids, from, to]
@@ -1708,6 +1827,8 @@ components:
           minLength: 1
           maxLength: 128
           description: Only this content, exact match (case sensitive).
+        content_prefixes:
+          $ref: '#/components/schemas/ContentPrefixes'
         sort:
           type: string
           enum: [content_id, plays, duration_s]
@@ -1751,6 +1872,8 @@ components:
           minLength: 1
           maxLength: 128
           description: Only the plays of this content, exact match (case sensitive).
+        content_prefixes:
+          $ref: '#/components/schemas/ContentPrefixes'
         limit:
           type: integer
           minimum: 1

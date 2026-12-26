@@ -19,6 +19,7 @@
 */
 declare(strict_types=1);
 
+use App\Modules\PlayLog\ContentFilterValidator;
 use App\Modules\PlayLog\PlayLogController;
 use App\Modules\PlayLog\PlayLogExportController;
 use App\Modules\PlayLog\PlayLogQueryController;
@@ -31,6 +32,8 @@ use App\Modules\PlayLog\PlayLogStatsPeriodController;
 use App\Modules\PlayLog\PlayLogStatsPeriodGroupController;
 use App\Modules\PlayLog\PlayLogStatsPeriodFilterValidator;
 use App\Modules\PlayLog\PlayLogStatsPeriodRepository;
+use App\Modules\PlayLog\PlayLogStatsPlayerGroupController;
+use App\Modules\PlayLog\PlayLogStatsPlayerRepository;
 use App\Modules\PlayLog\PlayLogStatsRepository;
 use App\Modules\PlayLog\PlayLogService;
 use App\Modules\PlayLog\PlayLogValidator;
@@ -45,4 +48,5 @@ return $defineIngest('playlog', PlayLogController::class, PlayLogService::class,
     + $defineQuery('playlog', PlayLogStatsController::class, PlayLogStatsRepository::class, PlayLogStatsFilterValidator::class, null, false)
     + $defineQuery('playlog', PlayLogStatsPeriodController::class, PlayLogStatsPeriodRepository::class, PlayLogStatsPeriodFilterValidator::class)
     + $defineQuery('playlog', PlayLogStatsGroupController::class, PlayLogStatsRepository::class, PlayLogStatsFilterValidator::class, null, false, true)
-    + $defineQuery('playlog', PlayLogStatsPeriodGroupController::class, PlayLogStatsPeriodRepository::class, PlayLogStatsPeriodFilterValidator::class, null, true, true);
+    + $defineQuery('playlog', PlayLogStatsPeriodGroupController::class, PlayLogStatsPeriodRepository::class, PlayLogStatsPeriodFilterValidator::class, null, true, true)
+    + $defineQuery('playlog', PlayLogStatsPlayerGroupController::class, PlayLogStatsPlayerRepository::class, ContentFilterValidator::class, null, false, true);

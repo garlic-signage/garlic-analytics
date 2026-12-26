@@ -31,7 +31,7 @@ class PlayLogStatsFilterValidatorTest extends TestCase
 {
     /**
      * @param array<string,mixed> $params
-     * @return array{0: array<string,string>, 1: array<string,string>} the filters and the errors
+     * @return array{0: array<string,string|list<string>>, 1: array<string,string>} the filters and the errors
      */
     private function content(array $params): array
     {
@@ -43,7 +43,7 @@ class PlayLogStatsFilterValidatorTest extends TestCase
 
     /**
      * @param array<string,mixed> $params
-     * @return array{0: array<string,string>, 1: array<string,string>} the filters and the errors
+     * @return array{0: array<string,string|list<string>>, 1: array<string,string>} the filters and the errors
      */
     private function period(array $params): array
     {
